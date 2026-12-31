@@ -3,11 +3,11 @@ const $=id=>document.getElementById(id);
 const token=document.querySelector('meta[name="qa-token"]').content;
 const projectFrames=new Map();
 let projects=[],activeLink='',activeFileKey='',busy=false,shownResult=null;
-let reviewStarted=false;
-const localProject=()=>projects.find(project=>project.name===$('project').value);
+let reviewStarted=false,chosenProject=null;
+const localProject=()=>chosenProject||projects.find(project=>project.name===$('project').value);
 const percent=value=>value==null?'不适用':value.toFixed(2)+'%';
 const validRoute=(route,project)=>project.pages.includes(route==='/'?'/index.html':route);
-const mappingKey=project=>'visual-qa.page-mappings.'+JSON.stringify([project.name,activeFileKey]);
+const mappingKey=project=>'visual-qa.page-mappings.'+JSON.stringify([project.id||project.name,activeFileKey]);
 
 function savedMappings(project){
   try{return new Map(JSON.parse(localStorage.getItem(mappingKey(project))||'[]'));}
@@ -94,7 +94,7 @@ function renderProjects(){
   $('project').replaceChildren(new Option('请选择本地项目',''));
   for(const project of projects)$('project').add(new Option(project.name,project.name));
   $('project').value=projects.some(project=>project.name===prior)?prior:projects.length===1?projects[0].name:'';
-  $('projectOptions').hidden=projects.length<=1;
+  $('projectOptions').hidden=Boolean(chosenProject)||projects.length<=1;
 }
 function renderFrames(){
   const frames=[...projectFrames.values()];
@@ -178,7 +178,7 @@ function showResult(result,scroll=true){
   $('export').href=jobFile('report.html');
   if(scroll)$('comparison').scrollIntoView();
 }
-$('project').addEventListener('change',()=>{
+function changeProject(){
   reviewStarted=false;
   for(const [id,frame] of projectFrames){
     if(frame.manual){projectFrames.delete(id);continue;}
@@ -196,6 +196,20 @@ $('project').addEventListener('change',()=>{
   renderFrames();
   updateRetry();
   if(activeLink)showPreparationStatus();
+}
+$('project').addEventListener('change',changeProject);
+$('chooseProject').addEventListener('click',async()=>{
+  if(busy)return;
+  setBusy(true);
+  try{
+    const project=await api('local-projects/choose',{});
+    if(!project)return;
+    chosenProject=project;
+    $('chosenProject').textContent=project.name;
+    changeProject();
+    if(!activeLink)status('已选择项目。请输入 Figma 链接并读取列表。');
+  }catch(error){status(error.message);}
+  finally{setBusy(false);}
 });
 $('forget').addEventListener('click',async()=>{
   try{
@@ -204,6 +218,13 @@ $('forget').addEventListener('click',async()=>{
     status('本机保存的令牌已清除。');
   }catch(error){status(error.message);}
 });
+if(document.querySelector('meta[name="qa-desktop"]')?.content==='1'){
+  $('figmaSettings').addEventListener('click',async event=>{
+    event.preventDefault();
+    try{await api('figma/settings',{});}
+    catch(error){status(error.message);}
+  });
+}
 $('addFrame').addEventListener('click',()=>{
   const id=$('frameId').value.trim().replace('-',':');
   if(!/^\d+:\d+$/.test(id)){status('请输入有效的 Frame 节点 ID。');return;}
@@ -309,11 +330,11 @@ $('quickForm').addEventListener('submit',async event=>{
   try{
     status('正在读取本地项目和 Figma 页面…');
     clearReview();
-    projects=await api('local-projects',{});
+    if(!chosenProject)projects=await api('local-projects',{});
     renderProjects();
     const project=localProject();
-    if(!projects.length){
-      status('「验收项目」中没有找到包含 HTML 页面的静态项目。');
+    if(!chosenProject&&!projects.length){
+      status('请先选择包含 HTML 页面的项目文件夹。');
       return;
     }
     let data;

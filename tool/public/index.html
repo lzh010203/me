@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="qa-token" content="__QA_TOKEN__">
+  <meta name="qa-desktop" content="__QA_DESKTOP__">
   <title>B2B 官网设计验收台</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
@@ -25,10 +26,14 @@
       <input id="figmaToken" type="password" autocomplete="off">
       <button id="forget" type="button">清除本机令牌</button>
     </div>
-    <p>选择 file_content:read 权限。授权成功后令牌在本机加密保存。</p>
-    <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">打开 Figma 设置</a>
+    <p>在 Figma 设置中创建具有 file_content:read 权限的令牌，再粘贴到上方。授权成功后令牌在本机加密保存。</p>
+    <a id="figmaSettings" href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">打开 Figma 设置</a>
   </details>
   <p id="status" role="status"></p>
+  <div class="entry">
+    <button id="chooseProject" type="button">选择项目文件夹</button>
+    <span id="chosenProject"></span>
+  </div>
   <div id="projectOptions" hidden>
     <label for="project">本地项目</label>
     <select id="project"></select>

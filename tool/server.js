@@ -6,6 +6,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { PNG } from 'pngjs';
 import { capture } from './lib/capture.js';
 import { compare,decodePNG,checkSize,rects } from './lib/compare.js';
@@ -16,13 +17,14 @@ import {localProjects} from './lib/local-projects.js';
 import {figmaTokenStore} from './lib/figma-token.js';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url)), PROJECT=path.dirname(ROOT);
-const STATE=process.env.QA_DATA_DIR||path.join(ROOT,'data','jobs');
+const STATE=process.env.QA_STATE_DIR||process.env.QA_DATA_DIR||path.join(ROOT,'data','jobs');
 const TEMP=path.join(os.tmpdir(),'b2b-visual-qa');
 const DATA=process.env.QA_DATA_DIR||path.join(TEMP,randomUUID());
-const listLocalProjects=localProjects(path.join(PROJECT,'验收项目'));
+const projects=localProjects(path.join(PROJECT,'验收项目'));
 const figmaTokens=figmaTokenStore(path.join(STATE,'.figma-token'));
 const temporary=!process.env.QA_DATA_DIR;
 const portableId=process.env.QA_PORTABLE_ID||'';
+const figmaSettings='https://www.figma.com/settings';
 const startedAt=Date.now();
 const lease=90000;
 const pages=new Map();
@@ -112,7 +114,8 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&staticFiles[p]){
       res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'");
       if(p==='/'){
-        const html=(await fs.readFile(path.join(ROOT,'public','index.html'),'utf8')).replace('__QA_TOKEN__',TOKEN);
+        const html=(await fs.readFile(path.join(ROOT,'public','index.html'),'utf8'))
+          .replace('__QA_TOKEN__',TOKEN).replace('__QA_DESKTOP__',portableId?'1':'0');
         res.writeHead(200,{'Content-Type':staticFiles[p][1],'Cache-Control':'no-store'});return res.end(html);
       }
       return await streamFile(res,path.join(ROOT,'public',staticFiles[p][0]),staticFiles[p][1]);
@@ -138,7 +141,7 @@ const server=http.createServer(async(req,res)=>{
       if(temporary)await fs.utimes(DATA,new Date(),new Date()).catch(()=>{});
       return send(res,200,{});
     }
-    if(req.method==='POST'&&['/api/capture','/api/analyze','/api/design/import','/api/figma/frames','/api/figma/import','/api/figma/forget','/api/local-projects'].includes(p)){
+    if(req.method==='POST'&&['/api/capture','/api/analyze','/api/design/import','/api/figma/frames','/api/figma/import','/api/figma/forget','/api/figma/settings','/api/local-projects','/api/local-projects/choose'].includes(p)){
       if(req.headers['x-qa-token']!==TOKEN||(req.headers.origin&&req.headers.origin!=='http://'+host))return send(res,403,{error:'请求验证失败，请刷新工具页面。'});
       const exclusive=p!=='/api/capture'&&p!=='/api/figma/import';
       if(exclusiveRequest||(exclusive?activeRequests>0:activeRequests>=maxConcurrentReviews)){
@@ -148,7 +151,17 @@ const server=http.createServer(async(req,res)=>{
       exclusiveRequest=exclusive;
       try{
         const data=await body(req);
-        if(p==='/api/local-projects')return send(res,200,await listLocalProjects());
+        if(p==='/api/local-projects')return send(res,200,await projects.list());
+        if(p==='/api/local-projects/choose')return send(res,200,await projects.choose());
+        if(p==='/api/figma/settings'){
+          if(!portableId||process.platform!=='win32')return send(res,404,{error:'请在浏览器中打开 Figma 设置。'});
+          const chrome=process.env.QA_EXTERNAL_CHROME;
+          const child=spawn(chrome||'rundll32.exe',chrome?[figmaSettings]:['url.dll,FileProtocolHandler',figmaSettings],
+            {windowsHide:!chrome,detached:true,stdio:'ignore'});
+          await once(child,'spawn');
+          child.unref();
+          return send(res,200,{});
+        }
         if(p==='/api/figma/forget'){
           await figmaTokens.clear();
           return send(res,200,{});

@@ -1,5 +1,6 @@
 node_modules/
 /tool/data/
+/dist/
 /验收项目/*
 !/验收项目/.gitkeep
 .env

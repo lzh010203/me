@@ -1,0 +1,8 @@
+node_modules/
+/tool/data/
+/验收项目/*
+!/验收项目/.gitkeep
+.env
+.env.*
+.figma-token*
+*.log

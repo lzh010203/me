@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="qa-token" content="__QA_TOKEN__">
+  <title>B2B 官网设计验收台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>设计验收</h1>
+  <form id="quickForm">
+    <label for="quickLink">Figma 设计图链接</label>
+    <div class="entry">
+      <input id="quickLink" type="url" placeholder="https://www.figma.com/design/…" required>
+      <button type="submit">开始验收</button>
+    </div>
+  </form>
+  <details id="authorization">
+    <summary>Figma 授权</summary>
+    <label for="figmaToken">访问令牌（仅首次授权或更换时填写）</label>
+    <div class="entry">
+      <input id="figmaToken" type="password" autocomplete="off">
+      <button id="forget" type="button">清除本机令牌</button>
+    </div>
+    <p>选择 file_content:read 权限。授权成功后令牌在本机加密保存。</p>
+    <a href="https://www.figma.com/settings" target="_blank" rel="noopener noreferrer">打开 Figma 设置</a>
+  </details>
+  <p id="status" role="status"></p>
+  <div id="projectOptions" hidden>
+    <label for="project">本地项目</label>
+    <select id="project"></select>
+  </div>
+  <section id="projectPanel" hidden>
+    <h2>页面验收</h2>
+    <button id="retryFailed" type="button" hidden>重试失败项</button>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>设计 Frame</th><th>本地页面</th><th>结果</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <datalist id="routes"></datalist>
+    <details>
+      <summary>补充 Frame</summary>
+      <label for="frameId">Frame 节点 ID</label>
+      <div class="entry"><input id="frameId" placeholder="例如 18:3"><button id="addFrame" type="button">添加</button></div>
+    </details>
+  </section>
+  <section id="comparison" hidden>
+    <div class="heading"><h2>视觉对比</h2><a id="export">导出 HTML 报告</a></div>
+    <p id="target"></p>
+    <p id="match"></p>
+    <p id="warnings" hidden></p>
+    <div class="images">
+      <figure><figcaption>设计稿</figcaption><img id="design" alt="设计稿"></figure>
+      <figure><figcaption>网页实拍</figcaption><img id="actual" alt="网页实拍"></figure>
+      <figure><figcaption>差异图</figcaption><img id="diff" alt="差异图"></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>

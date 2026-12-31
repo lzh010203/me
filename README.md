@@ -8,7 +8,7 @@
 
 ```powershell
 cd tool
-npm install
+npm ci
 npm start
 ```
 

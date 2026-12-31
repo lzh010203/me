@@ -29,7 +29,8 @@ const pages=new Map();
 let cleaning=null;
 const PORT=Number(process.env.QA_PORT||3000),TOKEN=randomBytes(24).toString('hex');
 const staticFiles={'/demo-design.png':['../examples/demo-design.png','image/png'],'/demo-design.jpg':['../examples/demo-design.jpg','image/jpeg'],'/demo':['demo.html','text/html; charset=utf-8'],'/':['index.html','text/html; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8']};
-let busy=false;
+const maxConcurrentReviews=3;
+let activeRequests=0,exclusiveRequest=false;
 const writeJSON=(file,value)=>fs.writeFile(file,JSON.stringify(value,null,2),'utf8');
 const readJSON=async file=>JSON.parse(await fs.readFile(file,'utf8'));
 const dataPath=id=>{
@@ -123,7 +124,7 @@ const server=http.createServer(async(req,res)=>{
     }
     const reportRoute=p.match(/^\/api\/jobs\/([a-f0-9-]+)\/report\.html$/);
     if(req.method==='GET'&&reportRoute&&u.searchParams.get('token')===TOKEN){
-      if(busy)return send(res,409,{error:'正在处理任务，请稍后再导出。'});
+      if(exclusiveRequest)return send(res,409,{error:'正在处理任务，请稍后再导出。'});
       const dir=dataPath(reportRoute[1]),result=await readJSON(path.join(dir,'result.json'));
       const [design,actual,diff]=await Promise.all(['design','actual','diff'].map(k=>fs.readFile(path.join(dir,k+'.png'))));
       const html=buildReport(result.meta,result,{design,actual,diff});
@@ -139,8 +140,12 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==='POST'&&['/api/capture','/api/analyze','/api/design/import','/api/figma/frames','/api/figma/import','/api/figma/forget','/api/local-projects'].includes(p)){
       if(req.headers['x-qa-token']!==TOKEN||(req.headers.origin&&req.headers.origin!=='http://'+host))return send(res,403,{error:'请求验证失败，请刷新工具页面。'});
-      if(busy)return send(res,409,{error:'正在处理其他任务，请稍候。'});
-      busy=true;
+      const exclusive=p!=='/api/capture'&&p!=='/api/figma/import';
+      if(exclusiveRequest||(exclusive?activeRequests>0:activeRequests>=maxConcurrentReviews)){
+        return send(res,409,{error:'正在处理其他任务，请稍候。'});
+      }
+      activeRequests++;
+      exclusiveRequest=exclusive;
       try{
         const data=await body(req);
         if(p==='/api/local-projects')return send(res,200,await listLocalProjects());
@@ -158,7 +163,10 @@ const server=http.createServer(async(req,res)=>{
         const output=p==='/api/capture'?await createJob(data):p==='/api/analyze'?await analyze(data.id,data):p==='/api/design/import'?await importDesign(data):p==='/api/figma/frames'?await listFrames(data):await importFigma(data);
         if(supplied)output.tokenSaved=await figmaTokens.save(supplied).catch(()=>false);
         return send(res,200,output);
-      }finally{busy=false;}
+      }finally{
+        activeRequests--;
+        if(exclusive)exclusiveRequest=false;
+      }
     }
     send(res,404,{error:'资源不存在。'});
   }catch(e){console.error('Request failed:',e.name||'Error');if(!res.headersSent)send(res,400,{error:String(e.message||e).slice(0,1500)});else res.destroy();}
@@ -176,7 +184,7 @@ if(temporary){
   setInterval(()=>{
     const now=Date.now();
     for(const [id,seen] of pages)if(now-seen>lease)pages.delete(id);
-    if(pages.size||busy||cleaning)return;
+    if(pages.size||activeRequests||cleaning)return;
     cleaning=fs.rm(DATA,{recursive:true,force:true}).catch(()=>{}).finally(()=>{
       cleaning=null;
       if(portableId&&!pages.size&&Date.now()-startedAt>lease)server.close(()=>process.exit(0));

@@ -26,9 +26,9 @@ section { margin-top: 22px; padding: 18px; background: white; border: 1px solid 
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 td, th { padding: 8px; border-bottom: 1px solid #e4ebef; }
-td input { width: 100%; }
+td .page-route { width: 100%; }
 .row-action { margin: 2px 0 2px 6px; }
-#retryFailed { margin-bottom: 8px; }
+#startReview, #retryFailed { margin-bottom: 8px; }
 .heading { display: flex; justify-content: space-between; gap: 12px; }
 #warnings { padding: 10px; background: #fff5db; }
 .images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-height: 75vh; overflow: auto; }

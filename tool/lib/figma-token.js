@@ -31,6 +31,12 @@ function protect(command,value){
 
 export function figmaTokenStore(file){
   let saved;
+  let pendingWrite=Promise.resolve();
+  function queueWrite(write){
+    const result=pendingWrite.then(write);
+    pendingWrite=result.catch(()=>{});
+    return result;
+  }
   return {
     async get(){
       if(process.platform!=='win32')return '';
@@ -42,7 +48,7 @@ export function figmaTokenStore(file){
       saved=encrypted?await protect(decrypt,encrypted):'';
       return saved;
     },
-    async save(value){
+    save(value){return queueWrite(async()=>{
       if(process.platform!=='win32')return false;
       if(saved===value)return true;
       const encrypted=await protect(encrypt,value);
@@ -51,11 +57,11 @@ export function figmaTokenStore(file){
       await fs.rename(pending,file);
       saved=value;
       return true;
-    },
-    async clear(){
+    });},
+    clear(){return queueWrite(async()=>{
       await fs.rm(file,{force:true});
       saved='';
       await fs.rm(file+'.tmp',{force:true});
-    }
+    });}
   };
 }

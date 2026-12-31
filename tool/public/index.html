@@ -15,7 +15,7 @@
     <label for="quickLink">Figma 设计图链接</label>
     <div class="entry">
       <input id="quickLink" type="url" placeholder="https://www.figma.com/design/…" required>
-      <button type="submit">开始验收</button>
+      <button type="submit">读取列表</button>
     </div>
   </form>
   <details id="authorization">
@@ -35,6 +35,7 @@
   </div>
   <section id="projectPanel" hidden>
     <h2>页面验收</h2>
+    <button id="startReview" type="button" disabled>开始验收</button>
     <button id="retryFailed" type="button" hidden>重试失败项</button>
     <div class="table-wrap">
       <table>
@@ -42,7 +43,6 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
-    <datalist id="routes"></datalist>
     <details>
       <summary>补充 Frame</summary>
       <label for="frameId">Frame 节点 ID</label>
